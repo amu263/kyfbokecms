@@ -1,0 +1,16 @@
+{
+  "name": "kongyufeng-content-manager",
+  "version": "1.0.0",
+  "description": "空予风博客图形化内容管理器",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.2",
+    "js-yaml": "^5.2.0",
+    "marked": "^14.1.4"
+  }
+}

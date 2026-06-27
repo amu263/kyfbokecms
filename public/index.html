@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>空予风 · 内容管理器</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0f172a;--surface:#1e293b;--elevated:#334155;
+      --line:#475569;--text:#e2e8f0;--dim:#94a3b8;
+      --accent:#38bdf8;--accent-glow:rgba(56,189,248,.25);
+      --danger:#f87171;--success:#4ade80;--warn:#fbbf24;
+      --r-sm:6px;--r-md:10px;--r-lg:16px;
+      --font-mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+      --font-sans:system-ui,-apple-system,sans-serif;
+    }
+    html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:15px;line-height:1.6}
+    #app{display:flex;height:100vh}
+    
+    /* 侧边栏 */
+    .sidebar{
+      width:220px;min-width:220px;background:var(--surface);
+      border-right:1px solid var(--line);display:flex;flex-direction:column;
+      padding:1.25rem 0;
+    }
+    .sidebar-logo{padding:0 1.25rem 1.25rem;border-bottom:1px solid var(--line);margin-bottom:.75rem}
+    .sidebar-logo h1{font-size:1.1rem;font-weight:700;color:var(--accent)}
+    .sidebar-logo small{font-size:.75rem;color:var(--dim);display:block;margin-top:2px}
+    .sidebar nav{flex:1}
+    .sidebar nav a{
+      display:flex;align-items:center;gap:10px;padding:.65rem 1.25rem;
+      color:var(--dim);text-decoration:none;font-size:.9rem;
+      border-left:3px solid transparent;transition:all 150ms ease;
+    }
+    .sidebar nav a:hover{color:var(--text);background:rgba(255,255,255,.03)}
+    .sidebar nav a.active{color:var(--accent);border-left-color:var(--accent);background:rgba(56,189,248,.06)}
+    .sidebar nav a .icon{font-size:1.1rem;width:22px;text-align:center}
+    .sidebar-stats{padding:1rem 1.25rem;border-top:1px solid var(--line);font-size:.75rem;color:var(--dim)}
+
+    /* 主区 */
+    .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+    .toolbar{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:.75rem 1.5rem;background:var(--surface);border-bottom:1px solid var(--line);
+      gap:1rem;flex-wrap:wrap;
+    }
+    .toolbar h2{font-size:1.05rem;font-weight:600;white-space:nowrap}
+    .toolbar-actions{display:flex;gap:.5rem;align-items:center}
+    .content{flex:1;overflow-y:auto;padding:1.5rem}
+
+    /* 按钮 */
+    .btn{
+      display:inline-flex;align-items:center;gap:6px;padding:.4rem .85rem;
+      border-radius:var(--r-sm);border:1px solid var(--line);font-size:.82rem;
+      cursor:pointer;background:var(--surface);color:var(--text);
+      transition:all 150ms ease;white-space:nowrap;font-family:inherit;
+    }
+    .btn:hover{background:var(--elevated);border-color:var(--accent)}
+    .btn-primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+    .btn-primary:hover{background:#7dd3fc}
+    .btn-danger{color:var(--danger);border-color:var(--danger)}
+    .btn-danger:hover{background:rgba(248,113,113,.12)}
+    .btn-sm{padding:.25rem .6rem;font-size:.78rem}
+
+    /* 文章列表 */
+    .post-list{display:flex;flex-direction:column;gap:.5rem}
+    .post-item{
+      display:flex;align-items:center;gap:1rem;padding:.85rem 1rem;
+      background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);
+      cursor:pointer;transition:all 150ms ease;
+    }
+    .post-item:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-glow)}
+    .post-item .info{flex:1;min-width:0}
+    .post-item .title{font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .post-item .meta{font-size:.78rem;color:var(--dim);margin-top:2px;display:flex;gap:1rem;flex-wrap:wrap}
+    .post-item .actions{display:flex;gap:.35rem;flex-shrink:0}
+    .badge{
+      font-size:.7rem;padding:1px 8px;border-radius:99px;font-weight:500;
+    }
+    .badge-draft{background:rgba(251,191,36,.15);color:var(--warn)}
+    .badge-pub{background:rgba(74,222,128,.12);color:var(--success)}
+
+    /* 编辑器 */
+    .editor-layout{display:grid;grid-template-columns:1fr 1fr;gap:1rem;height:100%}
+    .editor-panel{display:flex;flex-direction:column;gap:.5rem;min-height:0}
+    .editor-panel label{font-size:.8rem;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+    .editor-panel textarea{
+      flex:1;min-height:400px;padding:.85rem;border-radius:var(--r-md);
+      background:var(--surface);border:1px solid var(--line);color:var(--text);
+      font-family:var(--font-mono);font-size:.85rem;line-height:1.7;
+      resize:none;outline:none;tab-size:2;
+    }
+    .editor-panel textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+    .preview-pane{
+      flex:1;min-height:400px;padding:.85rem 1.25rem;border-radius:var(--r-md);
+      background:var(--surface);border:1px solid var(--line);overflow-y:auto;
+      font-size:.9rem;line-height:1.75;
+    }
+    .preview-pane h1,.preview-pane h2,.preview-pane h3{color:var(--accent);margin:1.2em 0 .5em}
+    .preview-pane h1:first-child{margin-top:0}
+    .preview-pane p{margin:.5em 0}
+    .preview-pane code{background:var(--elevated);padding:2px 6px;border-radius:4px;font-family:var(--font-mono);font-size:.85em}
+    .preview-pane pre{background:var(--bg);padding:1rem;border-radius:var(--r-sm);overflow-x:auto;margin:.5em 0}
+    .preview-pane pre code{background:none;padding:0}
+    .preview-pane img{max-width:100%;border-radius:var(--r-sm)}
+    .preview-pane blockquote{border-left:3px solid var(--accent);padding-left:1rem;color:var(--dim);margin:.5em 0}
+
+    /* 表单 */
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.75rem}
+    .form-group{display:flex;flex-direction:column;gap:4px}
+    .form-group label{font-size:.8rem;color:var(--dim);font-weight:600}
+    .form-group input,.form-group select{
+      padding:.45rem .6rem;border-radius:var(--r-sm);border:1px solid var(--line);
+      background:var(--surface);color:var(--text);font-size:.85rem;font-family:inherit;outline:none;
+    }
+    .form-group input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+
+    /* 图库网格 */
+    .gallery-grid-ui{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.75rem}
+    .gallery-item-ui{
+      aspect-ratio:1;border-radius:var(--r-md);overflow:hidden;
+      background:var(--surface);border:1px solid var(--line);position:relative;
+    }
+    .gallery-item-ui img{width:100%;height:100%;object-fit:cover}
+    .gallery-item-ui .overlay{
+      position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;
+      align-items:center;justify-content:center;opacity:0;transition:opacity 150ms;
+    }
+    .gallery-item-ui:hover .overlay{opacity:1}
+
+    .empty-state{text-align:center;padding:3rem;color:var(--dim)}
+    .empty-state .icon{font-size:3rem;margin-bottom:.5rem;display:block}
+    .toast{
+      position:fixed;bottom:1.5rem;right:1.5rem;padding:.65rem 1.25rem;
+      border-radius:var(--r-md);font-size:.85rem;z-index:999;
+      animation:toast-in 300ms ease;
+    }
+    .toast-success{background:rgba(74,222,128,.15);border:1px solid var(--success);color:var(--success)}
+    .toast-error{background:rgba(248,113,113,.15);border:1px solid var(--danger);color:var(--danger)}
+    @keyframes toast-in{from{opacity:0;transform:translateY(1rem)}to{opacity:1;transform:translateY(0)}}
+
+    @media(max-width:768px){
+      .sidebar{width:60px;min-width:60px}
+      .sidebar-logo h1,.sidebar-logo small,.sidebar nav a span:not(.icon){display:none}
+      .editor-layout{grid-template-columns:1fr}
+      .form-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>空予风</h1>
+      <small>内容管理器</small>
+    </div>
+    <nav>
+      <a href="#" data-page="posts" class="active"><span class="icon">📝</span><span>文章管理</span></a>
+      <a href="#" data-page="editor"><span class="icon">✏️</span><span>新建文章</span></a>
+      <a href="#" data-page="gallery"><span class="icon">🖼️</span><span>图库管理</span></a>
+      <a href="#" data-page="diary"><span class="icon">📔</span><span>直播日记</span></a>
+      <a href="#" data-page="timeline"><span class="icon">📅</span><span>时间线</span></a>
+      <a href="#" data-page="projects"><span class="icon">🎨</span><span>作品</span></a>
+      <a href="#" data-page="friends"><span class="icon">🔗</span><span>友链</span></a>
+      <a href="#" data-page="site"><span class="icon">⚙️</span><span>站点设置</span></a>
+    </nav>
+    <div class="sidebar-stats" id="sidebar-stats">加载中…</div>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar" id="toolbar">
+      <h2 id="page-title">文章管理</h2>
+      <div class="toolbar-actions" id="toolbar-actions"></div>
+    </div>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const API = '';
+
+// ═══ 路由 ═══
+let currentPage = 'posts';
+let currentSlug = null;
+
+$$('[data-page]').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  navigate(a.dataset.page);
+}));
+
+async function navigate(page, slug) {
+  currentPage = page;
+  currentSlug = slug || null;
+  $$('[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
+  
+  switch(page) {
+    case 'posts': await renderPostList(); break;
+    case 'editor': await renderEditor(slug); break;
+    case 'gallery': await renderGallery(); break;
+    case 'diary': await renderDataEditor('diary', '直播日记',
+      [{key:'date',label:'日期',hint:'YYYY-MM-DD'},
+       {key:'title',label:'标题',hint:'日记标题'},
+       {key:'mood',label:'心情',hint:'平静/开心/窘迫/专注...'},
+       {key:'body',label:'正文',hint:'日记内容'}]);
+      break;
+    case 'timeline': await renderDataEditor('timeline', '时间线',
+      [{key:'date',label:'日期',hint:'YYYY-MM-DD'},
+       {key:'label',label:'事件',hint:'发生了什么'}]);
+      break;
+    case 'projects': await renderDataEditor('projects', '作品',
+      [{key:'title',label:'标题',hint:'作品名称'},
+       {key:'kind',label:'类型',hint:'音频/视频/设计'},
+       {key:'date',label:'日期',hint:'YYYY-MM-DD'},
+       {key:'note',label:'备注',hint:'补充说明'}]);
+      break;
+    case 'friends': await renderDataEditor('friends', '友链',
+      [{key:'name',label:'名称',hint:'友链名称'},
+       {key:'url',label:'链接',hint:'https://...'},
+       {key:'desc',label:'描述',hint:'简短介绍'}]);
+      break;
+    case 'site': await renderSiteSettings(); break;
+  }
+}
+
+// ═══ Toast ═══
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  $('#toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ═══ 文章列表 ═══
+async function renderPostList() {
+  $('#page-title').textContent = '文章管理';
+  $('#toolbar-actions').innerHTML = `<button class="btn btn-primary" onclick="navigate('editor')">＋ 新建文章</button>`;
+  
+  try {
+    const posts = await fetch(API + '/api/posts').then(r => r.json());
+    if (!posts.length) {
+      $('#content').innerHTML = '<div class="empty-state"><span class="icon">📭</span>还没有文章</div>';
+      $('#sidebar-stats').textContent = `共 0 篇文章`;
+      return;
+    }
+    
+    $('#sidebar-stats').textContent = `共 ${posts.length} 篇文章`;
+    $('#content').innerHTML = `
+      <div class="post-list">
+        ${posts.map(p => `
+          <div class="post-item" onclick="navigate('editor','${p.slug}')">
+            <div class="info">
+              <div class="title">${esc(p.title || '无标题')} ${p.draft ? '<span class="badge badge-draft">草稿</span>' : '<span class="badge badge-pub">已发布</span>'}</div>
+              <div class="meta">
+                <span>📅 ${p.date || '-'}</span>
+                ${p.tags?.length ? `<span>🏷 ${p.tags.join(', ')}</span>` : ''}
+                <span>📄 ${p.file}</span>
+              </div>
+            </div>
+            <div class="actions" onclick="event.stopPropagation()">
+              <button class="btn btn-sm" onclick="navigate('editor','${p.slug}')">编辑</button>
+              <button class="btn btn-sm btn-danger" onclick="deletePost('${p.slug}')">删除</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+  } catch(e) {
+    $('#content').innerHTML = `<div class="empty-state">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function deletePost(slug) {
+  if (!confirm(`确定删除 "${slug}"？此操作不可恢复。`)) return;
+  await fetch(`${API}/api/posts/${slug}`, { method: 'DELETE' });
+  toast('已删除');
+  renderPostList();
+}
+
+// ═══ 编辑器 ═══
+let editDebounce = null;
+
+async function renderEditor(slug) {
+  const isNew = !slug;
+  $('#page-title').textContent = isNew ? '新建文章' : `编辑: ${slug}`;
+  $('#toolbar-actions').innerHTML = `
+    <button class="btn" onclick="navigate('posts')">← 返回</button>
+    <input type="file" id="editor-img-input" accept="image/*" style="display:none" onchange="insertEditorImage()">
+    <button class="btn" onclick="document.getElementById('editor-img-input').click()">🖼️ 插入图片</button>
+    <button class="btn btn-primary" onclick="savePost()">💾 保存</button>
+    ${!isNew ? `<button class="btn btn-danger" onclick="deletePost('${slug}');navigate('posts')">删除</button>` : ''}
+  `;
+
+  let post = { title: '', date: new Date().toISOString().slice(0,10), summary: '', tags: [], draft: false, content: '' };
+  if (!isNew) {
+    try { post = await fetch(`${API}/api/posts/${slug}`).then(r => r.json()); }
+    catch(e) { $('#content').innerHTML = `<div class="empty-state">加载失败</div>`; return; }
+  }
+
+  $('#content').innerHTML = `
+    <div class="form-grid">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>标题</label>
+        <input id="ed-title" value="${esc(post.title)}" placeholder="文章标题">
+      </div>
+      <div class="form-group">
+        <label>日期</label>
+        <input id="ed-date" type="date" value="${post.date || ''}">
+      </div>
+      <div class="form-group">
+        <label>标签 (逗号分隔)</label>
+        <input id="ed-tags" value="${(post.tags||[]).join(', ')}" placeholder="标签1, 标签2">
+      </div>
+      <div class="form-group">
+        <label>摘要</label>
+        <input id="ed-summary" value="${esc(post.summary)}" placeholder="简短描述">
+      </div>
+      <div class="form-group">
+        <label>封面图 (可选)</label>
+        <div style="display:flex;gap:6px">
+          <input id="ed-image" value="${esc(post.image || '')}" placeholder="/gallery/cover.jpg 或图片URL" style="flex:1">
+          <input type="file" id="cover-upload-input" accept="image/*" style="display:none" onchange="uploadCoverImage()">
+          <button class="btn btn-sm" onclick="document.getElementById('cover-upload-input').click()" type="button">📷 选择</button>
+        </div>
+      </div>
+      <div class="form-group" style="flex-direction:row;align-items:center;gap:8px">
+        <input type="checkbox" id="ed-draft" ${post.draft ? 'checked' : ''} style="width:auto">
+        <label for="ed-draft" style="margin:0">草稿</label>
+      </div>
+    </div>
+    <div class="editor-layout">
+      <div class="editor-panel">
+        <label>Markdown</label>
+        <textarea id="ed-content" oninput="autoPreview()">${esc(post.content)}</textarea>
+      </div>
+      <div class="editor-panel">
+        <label>预览</label>
+        <div class="preview-pane" id="preview-pane">输入内容后自动预览…</div>
+      </div>
+    </div>
+  `;
+
+  autoPreview();
+}
+
+async function autoPreview() {
+  clearTimeout(editDebounce);
+  editDebounce = setTimeout(async () => {
+    const md = $('#ed-content')?.value || '';
+    if (!md.trim()) { const p = $('#preview-pane'); if(p) p.innerHTML = '输入内容后自动预览…'; return; }
+    try {
+      const { html } = await fetch(API + '/api/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markdown: md })
+      }).then(r => r.json());
+      const p = $('#preview-pane'); if(p) p.innerHTML = html;
+    } catch(e) {}
+  }, 400);
+}
+
+async function insertEditorImage() {
+  const input = document.getElementById('editor-img-input');
+  if (!input?.files?.length) return;
+  const file = input.files[0];
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const res = await fetch(`${API}/api/gallery/upload`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: file.name, data: b64 })
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || '上传失败', 'error');
+    const mdImg = `![${file.name}](/gallery/${encodeURIComponent(file.name)})`;
+    const ta = document.getElementById('ed-content');
+    if (ta) {
+      const s = ta.selectionStart, end = ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + mdImg + ta.value.slice(end);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = s + mdImg.length;
+      autoPreview();
+    }
+    toast('图片已插入');
+  } catch(e) { toast('上传失败', 'error'); }
+}
+
+async function uploadCoverImage() {
+  const input = document.getElementById('cover-upload-input');
+  if (!input?.files?.length) return;
+  const file = input.files[0];
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const res = await fetch(`${API}/api/gallery/upload`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: file.name, data: b64 })
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || '上传失败', 'error');
+    const url = `/gallery/${encodeURIComponent(file.name)}`;
+    const el = document.getElementById('ed-image');
+    if (el) el.value = url;
+    toast('封面已设置');
+  } catch(e) { toast('上传失败', 'error'); }
+}
+
+async function savePost() {
+  const title = $('#ed-title')?.value.trim();
+  if (!title) return toast('请填写标题', 'error');
+  
+  const body = {
+    title,
+    date: $('#ed-date')?.value,
+    summary: $('#ed-summary')?.value.trim(),
+    image: $('#ed-image')?.value.trim() || undefined,
+    tags: ($('#ed-tags')?.value || '').split(/[,，]/).map(s => s.trim()).filter(Boolean),
+    draft: $('#ed-draft')?.checked ?? false,
+    content: $('#ed-content')?.value || '',
+  };
+
+  const method = currentSlug ? 'PUT' : 'POST';
+  const url = currentSlug ? `${API}/api/posts/${currentSlug}` : `${API}/api/posts`;
+  
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || '保存失败', 'error');
+    toast('保存成功');
+    if (!currentSlug) navigate('editor', data.slug);
+    else renderPostList();
+  } catch(e) {
+    toast('网络错误', 'error');
+  }
+}
+
+// ═══ 图库 ═══
+async function renderGallery() {
+  $('#page-title').textContent = '图库管理';
+  $('#toolbar-actions').innerHTML = `
+    <input type="file" id="gallery-upload-input" accept="image/*" multiple style="display:none" onchange="uploadImages()">
+    <button class="btn btn-primary" onclick="document.getElementById('gallery-upload-input').click()">＋ 上传图片</button>
+    <span style="font-size:.78rem;color:var(--dim)">支持 jpg/png/webp/gif/avif</span>
+  `;
+
+  try {
+    const images = await fetch(API + '/api/gallery').then(r => r.json());
+    if (!images.length) {
+      $('#content').innerHTML = '<div class="empty-state"><span class="icon">🖼️</span>图库为空<br><small>把图片放到 public/gallery/ 目录</small></div>';
+      return;
+    }
+    $('#content').innerHTML = `
+      <div class="gallery-grid-ui">
+        ${images.map(img => `
+          <div class="gallery-item-ui">
+            <img src="${API + img.url}" alt="${img.name}" loading="lazy">
+            <div class="overlay">
+              <button class="btn btn-sm btn-danger" onclick="deleteImage('${img.name}')">删除</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+  } catch(e) {
+    $('#content').innerHTML = `<div class="empty-state">加载失败</div>`;
+  }
+}
+
+async function deleteImage(name) {
+  if (!confirm(`删除 "${name}"？`)) return;
+  await fetch(`${API}/api/gallery/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  toast('已删除');
+  renderGallery();
+}
+
+async function uploadImages() {
+  const input = document.getElementById('gallery-upload-input');
+  if (!input?.files?.length) return;
+  for (const file of input.files) {
+    try {
+      const b64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch(`${API}/api/gallery/upload`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: file.name, data: b64 })
+      });
+      const data = await res.json();
+      if (!res.ok) { toast(data.error || '上传失败', 'error'); continue; }
+    } catch(e) { toast('上传失败', 'error'); }
+  }
+  toast('上传完成');
+  renderGallery();
+}
+
+// ═══ 通用数据编辑器 — 日记/时间线/作品/友链 ═══
+async function renderDataEditor(key, title, fields, editIdx) {
+  $('#page-title').textContent = title;
+
+  try {
+    const raw = await fetch(`${API}/api/data/${key}`).then(r => r.json());
+    const data = Array.isArray(raw) ? { intro: '', items: raw } : raw;
+    window[`_data_${key}`] = data.items || [];
+    window[`_intro_${key}`] = data.intro || '';
+
+    if (editIdx !== undefined) {
+      renderDataForm(key, title, fields, editIdx);
+    } else {
+      renderDataList(key, title, fields);
+    }
+  } catch(e) {
+    $('#content').innerHTML = `<div class="empty-state">加载失败: ${e.message}</div>`;
+  }
+}
+
+// ── 列表视图 ──
+function renderDataList(key, title, fields) {
+  const items = window[`_data_${key}`] || [];
+  const intro = window[`_intro_${key}`] || '';
+  $('#toolbar-actions').innerHTML = `
+    <button class="btn btn-primary" onclick="renderDataEditor('${key}','${title}',${JSON.stringify(fields).replace(/"/g,'&quot;')},-1)">＋ 新增</button>
+    <button class="btn" onclick="saveData('${key}')">💾 保存全部</button>
+  `;
+
+  const rows = items.map((item, i) => `
+    <div class="post-item" style="cursor:default">
+      <div class="info">
+        <div class="title">${fields.map(f => `<span style="color:var(--dim);font-size:.78rem;margin-right:8px">${f.label}:</span><span style="margin-right:16px">${esc(String(item[f.key] ?? '-'))}</span>`).join('')}</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sm" onclick="renderDataEditor('${key}','${title}',${JSON.stringify(fields).replace(/"/g,'&quot;')},${i})">编辑</button>
+        <button class="btn btn-sm btn-danger" onclick="if(confirm('确定删除？')){window['_data_${key}'].splice(${i},1);renderDataList('${key}','${title}',${JSON.stringify(fields).replace(/"/g,'&quot;')})}">删除</button>
+      </div>
+    </div>
+  `).join('') || '<div class="empty-state"><span class="icon">📭</span>暂无数据</div>';
+
+  $('#content').innerHTML = `
+    <div class="form-group" style="margin-bottom:1rem">
+      <label>页面介绍文字</label>
+      <input id="ed-${key}-intro" value="${esc(intro)}" onchange="window['_intro_${key}']=this.value" placeholder="页面上方显示的说明文字" style="width:100%;padding:.5rem .75rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);font-size:.85rem;font-family:inherit">
+    </div>
+    <div style="margin-bottom:.5rem;color:var(--dim);font-size:.78rem">共 ${items.length} 条 — 点击「编辑」修改，点击「＋ 新增」添加，改完记得「💾 保存全部」</div>
+    <div class="post-list">${rows}</div>`;
+}
+
+// ── 表单视图 ──
+function renderDataForm(key, title, fields, idx) {
+  const items = window[`_data_${key}`] || [];
+  const item = idx >= 0 ? (items[idx] || {}) : {};
+  const isNew = idx < 0 || idx >= items.length;
+  $('#toolbar-actions').innerHTML = `
+    <button class="btn" onclick="renderDataEditor('${key}','${title}',${JSON.stringify(fields).replace(/"/g,'&quot;')})">← 返回列表</button>
+    <button class="btn btn-primary" onclick="saveDataItem('${key}','${title}',${JSON.stringify(fields).replace(/"/g,'&quot;')},${idx})">💾 保存</button>
+  `;
+
+  $('#content').innerHTML = `
+    <div class="form-grid">
+      ${fields.map(f => `
+        <div class="form-group" style="${f.key==='body'?'grid-column:1/-1':''}">
+          <label>${f.label} <span style="color:var(--dim);font-weight:400;font-size:.72rem">— ${f.hint}</span></label>
+          ${f.key==='body' ? 
+            `<textarea id="ed-field-${f.key}" style="min-height:120px;width:100%;padding:.5rem .75rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);font-size:.85rem;font-family:inherit;resize:vertical" placeholder="${esc(f.hint)}">${esc(String(item[f.key] ?? ''))}</textarea>` :
+            `<input id="ed-field-${f.key}" value="${esc(String(item[f.key] ?? ''))}" placeholder="${esc(f.hint)}" style="width:100%;padding:.45rem .6rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);font-size:.85rem;font-family:inherit">`
+          }
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+// ── 保存表单项 ──
+function saveDataItem(key, title, fields, idx) {
+  const items = window[`_data_${key}`] || [];
+  const item = {};
+  fields.forEach(f => {
+    const el = document.getElementById(`ed-field-${f.key}`);
+    item[f.key] = el ? el.value : '';
+  });
+  if (idx >= 0 && idx < items.length) items[idx] = item;
+  else items.push(item);
+  toast('已暂存 — 回到列表后点「💾 保存全部」写入文件');
+  renderDataEditor(key, title, fields);
+}
+
+// ── 保存全部到服务器 ──
+async function saveData(key) {
+  const items = window[`_data_${key}`] || [];
+  const intro = window[`_intro_${key}`] || '';
+  try {
+    const res = await fetch(`${API}/api/data/${key}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ intro, items })
+    });
+    if (!res.ok) return toast('保存失败', 'error');
+    toast('已写入文件，重建博客后生效');
+  } catch(e) { toast('网络错误', 'error'); }
+}
+
+// ═══ 站点设置 ═══
+async function renderSiteSettings() {
+  $('#page-title').textContent = '站点设置';
+  $('#toolbar-actions').innerHTML = '';
+  try {
+    const data = await fetch(`${API}/api/data/site`).then(r => r.json());
+    $('#content').innerHTML = `
+      <div class="form-grid" style="max-width:480px">
+        <div class="form-group">
+          <label>建站日期</label>
+          <input id="site-founded" type="date" value="${data.founded || ''}">
+        </div>
+        <div class="form-group">
+          <label>浏览计数</label>
+          <input id="site-visits" type="number" value="${data.visits || 0}">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSite()">💾 保存</button>
+    `;
+  } catch(e) {
+    $('#content').innerHTML = `<div class="empty-state">加载失败</div>`;
+  }
+}
+
+async function saveSite() {
+  const data = {
+    founded: document.getElementById('site-founded')?.value || '',
+    visits: parseInt(document.getElementById('site-visits')?.value) || 0,
+  };
+  try {
+    const res = await fetch(`${API}/api/data/site`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) return toast('保存失败', 'error');
+    toast('保存成功');
+  } catch(e) { toast('网络错误', 'error'); }
+}
+
+// ═══ 初始化 ═══
+function esc(s) { 
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+navigate('posts');
+</script>
+</body>
+</html>
