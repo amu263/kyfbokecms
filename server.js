@@ -6,9 +6,10 @@ import { marked } from 'marked';
 import { dump as yamlDump, load as yamlLoad } from 'js-yaml';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BLOG_DIR = path.resolve(__dirname, '..', 'src', 'content', 'blog');
-const DATA_DIR = path.resolve(__dirname, '..', 'src', 'data');
-const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+const PROJECT_ROOT = process.env.KYFBLOG_ROOT || path.resolve(__dirname, '..');
+const BLOG_DIR = path.join(PROJECT_ROOT, 'src', 'content', 'blog');
+const DATA_DIR = path.join(PROJECT_ROOT, 'src', 'data');
+const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 const GALLERY_DIR = path.join(PUBLIC_DIR, 'gallery');
 
 const app = express();
